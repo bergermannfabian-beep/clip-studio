@@ -1,0 +1,39 @@
+{
+  "version": 2,
+  "defaultPresetId": "gaming-split",
+  "presets": [
+    {
+      "id": "gaming-split",
+      "name": "Gaming Split-Screen",
+      "layout": { "mode": "split", "faceShare": 0.4 },
+      "captions": { "enabled": true, "font": "Montserrat Black", "size": 86, "color": "#FFFFFF", "activeColor": "#C3A6FF", "outlineColor": "#140F2B", "outline": 4, "bottomPct": 27, "maxWords": 3, "uppercase": false, "pop": true },
+      "pacing": { "removeSilence": false, "maxPauseSec": 0.4, "zoom": true, "zoomFactor": 1.08, "zoomEverySec": 4, "sfx": true, "sfxVolume": 0.25 },
+      "brand": { "primary": "#C3A6FF", "accent": "#6FE3B5", "ground": "#241C46", "watermarkText": "", "watermarkImage": "", "watermarkOpacity": 0.4 },
+      "hook": { "enabled": true, "seconds": 2.5 },
+      "audio": { "lufs": -14, "musicFile": "", "musicDb": -24 },
+      "export": { "fps": 30 }
+    },
+    {
+      "id": "podcast-talk",
+      "name": "Podcast Talk",
+      "layout": { "mode": "crop", "faceShare": 0.4 },
+      "captions": { "enabled": true, "font": "Poppins ExtraBold", "size": 80, "color": "#FFFFFF", "activeColor": "#6FE3B5", "outlineColor": "#140F2B", "outline": 4, "bottomPct": 27, "maxWords": 4, "uppercase": false, "pop": false },
+      "pacing": { "removeSilence": false, "maxPauseSec": 0.6, "zoom": true, "zoomFactor": 1.05, "zoomEverySec": 6, "sfx": false, "sfxVolume": 0.25 },
+      "brand": { "primary": "#C3A6FF", "accent": "#6FE3B5", "ground": "#241C46", "watermarkText": "", "watermarkImage": "", "watermarkOpacity": 0.4 },
+      "hook": { "enabled": true, "seconds": 2.5 },
+      "audio": { "lufs": -14, "musicFile": "", "musicDb": -24 },
+      "export": { "fps": 30 }
+    },
+    {
+      "id": "reaction",
+      "name": "Reaction",
+      "layout": { "mode": "split", "faceShare": 0.5 },
+      "captions": { "enabled": true, "font": "Anton", "size": 104, "color": "#FFFFFF", "activeColor": "#C3A6FF", "outlineColor": "#140F2B", "outline": 5, "bottomPct": 28, "maxWords": 3, "uppercase": true, "pop": true },
+      "pacing": { "removeSilence": false, "maxPauseSec": 0.4, "zoom": true, "zoomFactor": 1.1, "zoomEverySec": 3, "sfx": true, "sfxVolume": 0.3 },
+      "brand": { "primary": "#C3A6FF", "accent": "#6FE3B5", "ground": "#241C46", "watermarkText": "", "watermarkImage": "", "watermarkOpacity": 0.4 },
+      "hook": { "enabled": true, "seconds": 2.5 },
+      "audio": { "lufs": -14, "musicFile": "", "musicDb": -24 },
+      "export": { "fps": 60 }
+    }
+  ]
+}

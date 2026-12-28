@@ -1,0 +1,13 @@
+{
+  "name": "clip-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "node scripts/start.mjs",
+    "dev": "node scripts/start.mjs --dev",
+    "update-ytdlp": "node scripts/setup.mjs --ytdlp"
+  }
+}

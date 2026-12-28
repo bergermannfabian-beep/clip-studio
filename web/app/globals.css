@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --color-deep: #0b2730;
+  --color-panel: #113642;
+  --color-raised: #1a4855;
+  --color-line: #2b5c6a;
+  --color-text: #ebf6f5;
+  --color-mute: #a3c4c8;
+  --color-aqua: #5ce1d0;
+  --color-coral: #ff8a70;
+}
+
+@layer base {
+  html { color-scheme: dark; }
+  body { @apply bg-deep text-text font-sans antialiased; font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { font-stretch: 112%; text-wrap: balance; }
+  button:not(:disabled), summary, label { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-aqua); outline-offset: 2px; }
+  input[type="range"], input[type="checkbox"] { accent-color: var(--color-aqua); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
