@@ -66,6 +66,7 @@ export type Post = {
   error: string | null; note: string | null; remoteId: string | null; title: string; description: string;
   creator: { channelId: string; name: string; handle: string | null; searching: boolean } | null;
 };
+export type Offer = { id: string; projectId: string; title: string; project: string; seconds: number; at: number; seen: boolean; again: boolean };
 export type PlannerSettings = {
   times: string[]; weekdays: number[]; platforms: Platform[]; autopilot: boolean; category: string; madeForKids: boolean; linkInTitle: boolean;
 };

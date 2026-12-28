@@ -329,7 +329,38 @@ def allowed(clip: dict) -> dict:
     return project
 
 
-def plan(clip_ids: list[str], platforms: list[str], status: str) -> list[dict]:
+def _blocks(post: dict, clip: dict, again: bool) -> bool:
+    """Steht der Clip schon im Plan? Mit again darf eine neu gerenderte Fassung nach dem Upload noch einmal hinein."""
+    if post["clipId"] != clip["id"]:
+        return False
+    return not (again and post["status"] in ("scheduled", "inbox", "done") and (clip.get("render") or {}).get("at", 0) > (post["sentAt"] or 0))
+
+
+def offers() -> list[dict]:
+    """Fertig gerenderte Clips, die noch nicht eingeplant sind, neueste zuerst."""
+    posts, found = db.posts(), []
+    for clip in db.all_clips():
+        render = clip.get("render") or {}
+        if render.get("status") != "done" or render.get("offer") == "no" or any(_blocks(p, clip, True) for p in posts):
+            continue
+        try:
+            project = allowed(clip)
+        except (UserError, TypeError):  # Kanal nicht freigegeben, Datei oder Projekt weg
+            continue
+        found.append({"id": clip["id"], "projectId": clip["projectId"], "title": clip["title"], "project": project.get("title") or "",
+                      "seconds": render.get("seconds"), "at": render.get("at", 0), "seen": render.get("offer") == "later",
+                      "again": any(p["clipId"] == clip["id"] for p in posts)})
+    return sorted(found, key=lambda o: -o["at"])
+
+
+def answer_offer(clip_ids: list[str], answer: str) -> None:
+    for cid in clip_ids:
+        clip = db.get("clips", cid)
+        if clip and (clip.get("render") or {}).get("status") == "done":
+            db.update("clips", cid, render={**clip["render"], "offer": answer})
+
+
+def plan(clip_ids: list[str], platforms: list[str], status: str, again: bool = False) -> list[dict]:
     """Verteilt Clips auf die nächsten freien Termine, beste zuerst. Kein Clip doppelt pro Plattform."""
     for cid in {(db.get("projects", c["projectId"]) or {}).get("channelId") for c in map(lambda i: db.get("clips", i), clip_ids) if c}:
         if cid:
@@ -342,7 +373,7 @@ def plan(clip_ids: list[str], platforms: list[str], status: str) -> list[dict]:
             free = (s for s in _slots(book) if round(s / 60) not in taken)
             for clip in clips:
                 project = allowed(clip)
-                if any(p["clipId"] == clip["id"] and p["platform"] == platform for p in posts):
+                if any(p["platform"] == platform and _blocks(p, clip, again) for p in posts):
                     continue
                 slot = next(free, None)
                 if slot is None:
@@ -355,6 +386,7 @@ def plan(clip_ids: list[str], platforms: list[str], status: str) -> list[dict]:
                         **texts(clip, project)[platform]}
                 db.insert_post(post)
                 made.append(post)
+                answer_offer([clip["id"]], "later")  # wird der Termin gelöscht, bleibt der Clip nur in der Liste
         return made
 
 

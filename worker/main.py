@@ -589,16 +589,33 @@ def save_planner(body: PlannerSettings):
     return publish.settings()
 
 
+@app.get("/api/offers")
+def offers():
+    return publish.offers()
+
+
+class Answer(BaseModel):
+    clipIds: list[str] = Field(min_length=1, max_length=500)
+    answer: str = Field(pattern="^(later|no)$")
+
+
+@app.post("/api/offers")
+def answer_offers(body: Answer):
+    publish.answer_offer(body.clipIds, body.answer)
+    return {"ok": True}
+
+
 class PlanRequest(BaseModel):
     clipIds: list[str] = Field(min_length=1, max_length=50)
     platforms: list[str] = Field(min_length=1)
+    again: bool = False
 
 
 @app.post("/api/planner/posts", status_code=201)
 def add_posts(body: PlanRequest):
     if not set(body.platforms) <= set(publish.PLATFORMS):
         raise HTTPException(400, "Diese Plattform wird nicht unterstützt.")
-    made = publish.plan(body.clipIds, body.platforms, "draft")
+    made = publish.plan(body.clipIds, body.platforms, "draft", body.again)
     if not made:
         raise HTTPException(409, "Diese Clips stehen schon im Planer.")
     return made

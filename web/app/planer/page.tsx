@@ -3,6 +3,7 @@ import { ExternalLink, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HandleField } from "../../components/HandleField";
+import { OfferList } from "../../components/PlanOffer";
 import { Button, CopyText, Field, Input, Notice, Select, Toggle } from "../../components/ui";
 import { api, message } from "../../lib/api";
 import type { Planner, PlannerSettings, Platform, Post } from "../../lib/types";
@@ -84,6 +85,7 @@ export default function PlannerPage() {
 
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-10 md:grid-cols-[minmax(0,1fr)_300px]">
         <section>
+          <OfferList onPlanned={load} />
           {open.length === 0 ? <p className="text-mute">Nichts geplant. Rendere Clips in einem <Link href="/" className="text-aqua hover:underline">Projekt</Link> und wähle dort „Clips einplanen“.</p> : null}
           {groups.map(([label, list]) => (
             <div key={label} className="mb-7">

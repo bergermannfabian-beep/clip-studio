@@ -3,6 +3,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { PlanOffer } from "../components/PlanOffer";
 import { UpdateWatcher } from "../components/UpdateWatcher";
 
 export const metadata: Metadata = { title: "Clip Studio", description: "Findet starke Momente und rendert sie als Shorts." };
@@ -27,6 +28,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </header>
         <UpdateWatcher />
         {children}
+        <PlanOffer />
       </body>
     </html>
   );
