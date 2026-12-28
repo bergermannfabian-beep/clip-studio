@@ -1,6 +1,6 @@
 import React from "react";
 import type { Clip, Preset, Rect } from "../lib/types";
-import type { Timeline } from "./timeline";
+import { viewOf, type Timeline } from "./timeline";
 import { VideoRegion } from "./VideoRegion";
 
 /** Mitte des Ausschnitts zum Zeitpunkt t: weich zwischen Punkten, hart bei Sprecherwechsel. */
@@ -18,5 +18,5 @@ export function cropCenter(track: Clip["cropTrack"], t: number): number {
 export const LayoutSmartCrop: React.FC<{ clip: Clip; preset: Preset; src: string; timeline: Timeline }> = ({ clip, preset, src, timeline }) => {
   const w = Math.min(1, (9 / 16) / (clip.width / clip.height));
   const rectAt = (t: number): Rect => ({ x: cropCenter(clip.cropTrack, t) - w / 2, y: 0, w, h: 1 });
-  return <VideoRegion clip={clip} src={src} timeline={timeline} width={1080} height={1920} rectAt={rectAt} zoom={preset.pacing.zoomFactor} />;
+  return <VideoRegion clip={clip} src={src} timeline={timeline} width={1080} height={1920} rectAt={rectAt} zoom={preset.pacing.zoomFactor} view={viewOf(clip, preset, "full")} />;
 };

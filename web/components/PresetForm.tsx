@@ -66,6 +66,10 @@ export function PresetForm({ preset, onChange }: { preset: Preset; onChange: (p:
           </Select>
         </Field>
         {layout.mode === "split" ? <Slider label="Höhe der Facecam" value={layout.faceShare * 100} min={25} max={60} step={1} unit=" %" onChange={(v) => set("layout", { faceShare: v / 100 })} /> : null}
+        {(layout.mode === "split" ? [["face", "Bildgröße Facecam"], ["game", "Bildgröße Gameplay"]] as const : [["full", "Bildgröße"]] as const).map(([part, label]) => {
+          const view = layout.view?.[part] ?? { s: 1, x: 0, y: 0 };
+          return <Slider key={part} label={label} value={view.s * 100} min={10} max={500} step={1} unit=" %" onChange={(v) => set("layout", { view: { ...layout.view, [part]: { s: v / 100, x: (view.x * v) / 100 / view.s, y: (view.y * v) / 100 / view.s } } })} />;
+        })}
       </Group>
       <Group title="Untertitel">
         <Toggle label="Untertitel anzeigen" checked={captions.enabled} onChange={(enabled) => set("captions", { enabled })} />

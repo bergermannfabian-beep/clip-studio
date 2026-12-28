@@ -482,6 +482,18 @@ class Point(BaseModel):
     y: float = Field(ge=0, le=1)
 
 
+class View(BaseModel):
+    s: float = Field(ge=0.02, le=10)
+    x: float = Field(ge=-20, le=20)
+    y: float = Field(ge=-20, le=20)
+
+
+class Views(BaseModel):
+    face: View | None = None
+    game: View | None = None
+    full: View | None = None
+
+
 class Word(BaseModel):
     word: str = Field(max_length=80)
     start: float
@@ -498,6 +510,7 @@ class ClipPatch(BaseModel):
     cutPauses: bool | None = None
     captionMode: str | None = Field(None, pattern="^(bottom|seam|free|off)$")
     captionPos: Point | None = None
+    view: Views | None = None
     faceRect: Rect | None = None
     gameRect: Rect | None = None
     selected: bool | None = None

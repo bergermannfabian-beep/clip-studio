@@ -2,13 +2,17 @@ export type Rect = { x: number; y: number; w: number; h: number };
 /** Mitte der Untertitel als Anteil von Breite und Höhe. */
 export type Point = { x: number; y: number };
 export type Word = { word: string; start: number; end: number };
+/** Größe (1 = füllt das Feld wie bisher) und Verschiebung als Anteil des Feldes. */
+export type View = { s: number; x: number; y: number };
+export type Part = "face" | "game" | "full";
+export type Views = Partial<Record<Part, View | null>>;
 export type CaptionMode = "bottom" | "seam" | "free" | "off";
 export type LayoutMode = "split" | "crop";
 
 export type Preset = {
   id: string;
   name: string;
-  layout: { mode: LayoutMode; faceShare: number };
+  layout: { mode: LayoutMode; faceShare: number; view?: Views | null };
   captions: {
     enabled: boolean; font: string; size: number; color: string; activeColor: string; outlineColor: string;
     outline: number; bottomPct: number; maxWords: number; uppercase: boolean; pop: boolean;
@@ -35,7 +39,7 @@ export type RenderState = {
 
 export type Clip = {
   id: string; projectId: string; status: "preparing" | "ready" | "failed"; error: string | null;
-  presetId: string | null; layout: LayoutMode | null; twitchId?: string; cutPauses?: boolean | null; captionMode?: CaptionMode | null; captionPos?: Point | null; selected: boolean; render: RenderState | null;
+  presetId: string | null; layout: LayoutMode | null; twitchId?: string; cutPauses?: boolean | null; captionMode?: CaptionMode | null; captionPos?: Point | null; view?: Views | null; selected: boolean; render: RenderState | null;
   title: string; startSec: number; endSec: number; score: number; reason: string; suggestedHook: string;
   hookTitles: string[]; tiktokCaption: string; shortsTitle: string; shortsDescription: string; hashtags: string[];
   media?: string; poster?: string; mediaStart: number; mediaDuration: number; width: number; height: number;

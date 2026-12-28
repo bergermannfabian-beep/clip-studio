@@ -1,17 +1,18 @@
 "use client";
 import type { PlayerRef } from "@remotion/player";
-import { CalendarPlus, Download, Move, RotateCcw } from "lucide-react";
+import { CalendarPlus, Download, Move, RotateCcw, Scaling } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CaptionMover, inFrame } from "../../../components/CaptionMover";
 import { ChannelCard } from "../../../components/ChannelCard";
+import { ImageControls, ImageMover } from "../../../components/ImageMover";
 import { RegionEditor } from "../../../components/RegionEditor";
 import { TrimTimeline } from "../../../components/TrimTimeline";
 import { Bar, Button, CopyText, Field, Input, Notice, Select, Slider, Toggle } from "../../../components/ui";
 import { api, clock, message } from "../../../lib/api";
-import type { Channel, Clip, Planner, Point, Preset, PresetBook, Project } from "../../../lib/types";
+import type { Channel, Clip, Part, Planner, Point, Preset, PresetBook, Project, View } from "../../../lib/types";
 import { activeLayout, buildTimeline, captionMode, captionPoint, cutsPauses } from "../../../remotion/timeline";
 
 const Preview = dynamic(() => import("../../../components/Preview"), { ssr: false, loading: () => <div className="aspect-9/16 w-full rounded-xl bg-panel" /> });
@@ -28,7 +29,9 @@ export default function Studio() {
   const [current, setCurrent] = useState<string | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Text");
   const [safeZone, setSafeZone] = useState(false);
-  const [moving, setMoving] = useState(false);
+  const [tool, setTool] = useState<"captions" | "image" | null>(null);
+  const [part, setPart] = useState<Part>("face");
+  const moving = tool === "captions";
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState("");
   const player = useRef<PlayerRef | null>(null);
@@ -87,7 +90,18 @@ export default function Studio() {
       await api("presets", "PUT", next);
       setBook(next);
       for (const c of clips) if (c.captionMode !== "off") await save(c.id, { captionMode: null, captionPos: null });
-      setMoving(false);
+      setTool(null);
+    } catch (e) { setError(message(e)); }
+  };
+  /** Dasselbe für die Bildgröße. */
+  const scaleAll = async (preset: Preset, clip: Clip) => {
+    if (!book) return;
+    const next = { ...book, presets: book.presets.map((p) => (p.id === preset.id ? { ...p, layout: { ...p.layout, view: { ...p.layout.view, ...clip.view } } } : p)) };
+    try {
+      await api("presets", "PUT", next);
+      setBook(next);
+      for (const c of clips) if (c.view) await save(c.id, { view: null });
+      setTool(null);
     } catch (e) { setError(message(e)); }
   };
   const act = async (path: string) => {
@@ -101,6 +115,10 @@ export default function Studio() {
   const presetOf = (c: Clip) => book.presets.find((p) => p.id === (c.presetId ?? project.presetId)) ?? book.presets[0];
   const preset = clip ? presetOf(clip) : null;
   const split = !!clip && !!preset && activeLayout(clip, preset) === "split";
+  const shown: Part = split ? (part === "game" ? "game" : "face") : "full";
+  const withView = (p: Part, view: View) => ({ view: { ...clip?.view, [p]: view } });
+  const scale = (p: Part, view: View) => { if (clip) local(clip.id, withView(p, view)); };
+  const scaled = (p: Part, view: View) => { if (clip) void save(clip.id, withView(p, view)); };
   const captions = clip && preset ? captionMode(clip, preset, split) : "off";
   const spot = clip && preset ? captionPoint(clip, preset, split) : { x: 0.5, y: 0.73 };
   const ready = clips.filter((c) => c.status === "ready");
@@ -187,13 +205,17 @@ export default function Studio() {
                 <div className="mx-auto w-full max-w-[300px] md:max-w-[clamp(220px,31vh,360px)]">
                   <div className="relative">
                     <Preview clip={clip} preset={preset} safeZone={safeZone} playerRef={player} />
+                    {tool === "image" ? <ImageMover clip={clip} preset={preset} part={shown} onSelect={setPart} onMove={scale} onCommit={scaled} /> : null}
                     {moving && captions !== "off" ? <CaptionMover at={spot} onMove={(captionPos) => local(clip.id, { captionMode: "free", captionPos })} onCommit={(captionPos) => save(clip.id, { captionMode: "free", captionPos })} /> : null}
                   </div>
                 </div>
-                {captions !== "off" ? (
-                  <div className="mx-auto mt-3 max-w-sm">
-                    <div className="flex justify-center"><Button tone={moving ? "main" : "plain"} aria-pressed={moving} onClick={() => setMoving(!moving)}><Move size={16} /> {moving ? "Fertig" : "Untertitel verschieben"}</Button></div>
-                    {moving ? (
+                <div className="mx-auto mt-3 max-w-sm">
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <Button tone={tool === "image" ? "main" : "plain"} aria-pressed={tool === "image"} onClick={() => setTool(tool === "image" ? null : "image")}><Scaling size={16} /> {tool === "image" ? "Fertig" : "Bildgröße ändern"}</Button>
+                      {captions !== "off" ? <Button tone={moving ? "main" : "plain"} aria-pressed={moving} onClick={() => setTool(moving ? null : "captions")}><Move size={16} /> {moving ? "Fertig" : "Untertitel verschieben"}</Button> : null}
+                    </div>
+                    {tool === "image" ? <ImageControls clip={clip} preset={preset} part={shown} onSelect={setPart} onMove={scale} onCommit={scaled} onAll={() => scaleAll(preset, clip)} /> : null}
+                    {moving && captions !== "off" ? (
                       <div className="mt-3 rounded-xl bg-panel p-3.5">
                         <p className="mb-3 text-sm text-mute">Zieh den Rahmen im Bild dorthin, wo die Untertitel stehen sollen.</p>
                         <div onPointerUp={() => save(clip.id, { captionMode: "free", captionPos: spot })} onKeyUp={() => save(clip.id, { captionMode: "free", captionPos: spot })}><Slider label="Höhe im Bild" value={(1 - spot.y) * 100} min={6} max={94} step={1} unit=" %" onChange={(v) => local(clip.id, { captionMode: "free", captionPos: inFrame({ x: spot.x, y: 1 - v / 100 }) })} /></div>
@@ -204,8 +226,7 @@ export default function Studio() {
                         <p className="mt-2 text-xs leading-relaxed text-mute">„Für alle Clips“ gilt auch für neue Clips mit dem Style „{preset.name}“.</p>
                       </div>
                     ) : null}
-                  </div>
-                ) : null}
+                </div>
                 <div className="mt-2 flex justify-center"><Toggle label="Verdeckte Bereiche von TikTok und Shorts zeigen" checked={safeZone} onChange={setSafeZone} /></div>
                 <div className="mt-3">
                   <TrimTimeline clip={clip} preset={preset} playerRef={player}

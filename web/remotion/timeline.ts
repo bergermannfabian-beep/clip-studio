@@ -1,4 +1,4 @@
-import type { CaptionMode, Clip, Point, Preset, Rect } from "../lib/types";
+import type { CaptionMode, Clip, Part, Point, Preset, Rect, View } from "../lib/types";
 
 /** Ein Stück Originalvideo auf der Ausgabe-Zeitachse. Alle Werte in Frames der Komposition. */
 export type Segment = { from: number; frames: number; source: number; removed: number };
@@ -143,4 +143,36 @@ export function defaultGameRect(clip: Clip, preset: Preset): Rect {
   return target < source
     ? { x: (1 - target / source) / 2, y: 0, w: target / source, h: 1 }
     : { x: 0, y: (1 - source / target) / 2, w: 1, h: source / target };
+}
+
+export const PLAIN: View = { s: 1, x: 0, y: 0 };
+export const viewOf = (clip: Clip, preset: Preset, part: Part): View => clip.view?.[part] ?? preset.layout.view?.[part] ?? PLAIN;
+
+/** Lage des ganzen Originalbilds im Feld. Größer als das Feld: keine Lücke am Rand. Kleiner: Es bleibt ganz im Feld. */
+export function placeImage(clip: Clip, rect: Rect, width: number, height: number, view: View) {
+  const scale = view.s * Math.max(width / (rect.w * clip.width), height / (rect.h * clip.height));
+  const w = clip.width * scale;
+  const h = clip.height * scale;
+  const inside = (v: number, room: number) => Math.min(Math.max(0, room), Math.max(Math.min(0, room), v));
+  const left = width / 2 - (rect.x + rect.w / 2) * w;
+  const top = height / 2 - (rect.y + rect.h / 2) * h;
+  const box = { left: inside(left + view.x * width, width - w), top: inside(top + view.y * height, height - h), width: w, height: h };
+  return { ...box, view: { s: view.s, x: (box.left - left) / width, y: (box.top - top) / height }, fills: w >= width - 1 && h >= height - 1 };
+}
+
+/** Größe, bei der das ganze Original ins Feld passt. */
+export const fitScale = (clip: Clip, rect: Rect, width: number, height: number): number =>
+  Math.min(width / clip.width, height / clip.height) / Math.max(width / (rect.w * clip.width), height / (rect.h * clip.height));
+
+/** Felder des Layouts mit ihrem Ausschnitt, von oben nach unten. */
+export function fields(clip: Clip, preset: Preset): { part: Part; label: string; top: number; height: number; rect: Rect }[] {
+  if (activeLayout(clip, preset) === "crop") {
+    const w = Math.min(1, 9 / 16 / (clip.width / clip.height));
+    return [{ part: "full", label: "Bild", top: 0, height: 1920, rect: { x: (1 - w) / 2, y: 0, w, h: 1 } }];
+  }
+  const face = Math.round(1920 * preset.layout.faceShare);
+  return [
+    { part: "face", label: "Facecam", top: 0, height: face, rect: clip.faceRect! },
+    { part: "game", label: "Gameplay", top: face, height: 1920 - face, rect: clip.gameRect ?? defaultGameRect(clip, preset) },
+  ];
 }
