@@ -21,6 +21,9 @@ const ALONG = [Math.cos(RAD), Math.sin(RAD)], ACROSS = [-Math.sin(RAD), Math.cos
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const out = Easing.bezier(0.16, 1, 0.3, 1), into = Easing.bezier(0.7, 0, 0.84, 0);
 
+/** Logo, Satz und Knopf bleiben frei von den Knöpfen rechts und den Texten unten bei TikTok und Shorts. */
+const FIT = 0.76;
+
 /** Zeitpunkte in Sekunden. Der Ton in public/sfx/outro.wav ist genau darauf gemischt. */
 const HIT = 0.62, NAME = 0.8, BUTTON = 1.4, CLICK = 2.1;
 
@@ -38,7 +41,7 @@ export const Outro: React.FC<{ settings: Settings; still: React.ReactNode }> = (
   };
   const fly = (at: number, dx: number, dy: number, turn: number): React.CSSProperties => {
     const p = run(at, HIT, 1, 0, Easing.bezier(0.3, 0, 0.1, 1));
-    return { transform: `translate(${dx * p}px, ${dy * p}px) rotate(${turn * p}deg) scale(${1 + p * 0.7})`, opacity: t < at ? 0 : 1 };
+    return { transform: `translate(${(dx * p) / FIT}px, ${(dy * p) / FIT}px) rotate(${turn * p}deg) scale(${1 + p * 0.7})`, opacity: t < at ? 0 : 1 };
   };
   const ring = (at: number, dx: number, dy: number): React.CSSProperties => {
     const p = pop(at, 12, 170);
@@ -97,6 +100,7 @@ export const Outro: React.FC<{ settings: Settings; still: React.ReactNode }> = (
         ))}
       </AbsoluteFill>
 
+      <AbsoluteFill style={{ transform: `scale(${FIT})`, transformOrigin: "540px 850px" }}>
       <div style={{ position: "absolute", left: 540 - 1024 + Math.sin(t * 170) * shake, top: centerY - 1024 + Math.cos(t * 143) * shake, width: 2048, height: 2048, transform: `scale(${size})` }}>
         {t > HIT - 0.04 ? part("outline", { maskImage: outline, WebkitMaskImage: outline }) : null}
         {part("ringL", ring(HIT + 0.02, -200, -70))}
@@ -156,6 +160,8 @@ export const Outro: React.FC<{ settings: Settings; still: React.ReactNode }> = (
           <path d="M2 1.500 17.500 12.500 10.600 13.700 14.300 20.900 11 22.500 7.400 15.200 2.600 19.900z" fill={WHITE} stroke={GROUND} strokeWidth="1.600" strokeLinejoin="round" />
         </svg>
       ) : null}
+
+      </AbsoluteFill>
 
       {t <= 0.05 ? <AbsoluteFill>{still}</AbsoluteFill> : gone < 1 ? [half(-1), half(1)] : null}
       {t < 0.2 ? (
