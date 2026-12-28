@@ -7,6 +7,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -30,7 +31,7 @@ TIKTOK = "https://open.tiktokapis.com"
 PLATFORMS = {"youtube": "YouTube", "tiktok": "TikTok"}
 KEYS = {"youtube": ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"), "tiktok": ("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET")}
 DEFAULTS = {"times": ["12:00", "18:00"], "weekdays": [0, 1, 2, 3, 4, 5, 6], "platforms": ["youtube"],
-            "autopilot": False, "category": "20", "madeForKids": False}
+            "autopilot": False, "category": "20", "madeForKids": False, "linkInTitle": True}
 OPEN = ("draft", "planned", "uploading")
 TIKTOK_LIMIT = 5  # unbearbeitete Entwürfe in 24 Stunden
 
@@ -228,15 +229,94 @@ def _slots(book: dict):
                 yield slot.timestamp()
 
 
+# ---------- Verlinkung des Original-Kanals ----------
+
+def _has(text: str, tag: str) -> bool:
+    return bool(re.search(re.escape(tag) + r"(?![\w\-·]|\.\w)", text, re.I))
+
+
+def _swap(text: str, old: str, new: str) -> str:
+    text = re.sub(r" ?" + re.escape(old) + r"(?![\w\-·]|\.\w)", lambda m: (m[0][: -len(old)] + new) if new else "", text, flags=re.I)
+    return text.strip()
+
+
+def _clean(text: str) -> str:
+    return text.replace("<", "").replace(">", "").strip()
+
+
+def _credit(channel: dict, platform: str) -> str:
+    """Zeilen, die in jeder Beschreibung stehen: Name mit @-Verlinkung, bei YouTube auch der Link zum Kanal."""
+    credit, tag = _clean(rights.public(channel)["credit"]), rights.handle(channel, platform)
+    first = f"{credit} {tag}" if tag and not _has(credit, tag) else credit
+    return "\n".join([first, channel["url"]] if platform == "youtube" else [first])
+
+
+def _title(title: str, tag: str) -> str:
+    """Hängt den @-Namen an und kürzt dafür den Titel an einer Wortgrenze."""
+    if _has(title, tag):
+        return title
+    room = 99 - len(tag)
+    if len(title) > room:
+        title = title[: room - 1].rsplit(" ", 1)[0].rstrip(" ,.:;-") + "…"
+    return f"{title} {tag}".strip()
+
+
+def _linked(post: dict, channel: dict | None) -> dict:
+    """Änderungen, mit denen der Eintrag den Original-Kanal verlinkt. Mehrfach anwendbar, ohne etwas zu verdoppeln."""
+    if channel is None or rights.is_own(channel):
+        return {}
+    platform, title, text = post["platform"], post["title"], post["description"]
+    tag, old = rights.handle(channel, platform) or "", post.get("mention") or ""
+    in_title = tag if platform == "youtube" and settings()["linkInTitle"] else ""
+    if old and old != tag:
+        title, text = _swap(title, old, in_title), _swap(text, old, tag)
+    if platform == "youtube" and (post.get("mention"), post.get("titled")) != (tag, bool(in_title)):
+        if in_title:
+            title = _title(title, tag)
+        elif tag:
+            title = _swap(title, tag, "")
+    credit = _credit(channel, platform)
+    if not (_has(text, tag) if tag else credit.split("\n")[0] in text):
+        head = _clean(rights.public(channel)["credit"])
+        rest = [line for line in text.split("\n") if line.strip() not in (head, f"{head}: {channel['url']}", channel["url"])]
+        text = "\n".join([credit, *rest])
+    return {"title": title[:100], "description": text.strip()[:4900 if platform == "youtube" else 2200],
+            "mention": tag, "titled": bool(in_title)}
+
+
+def _channel_of(post: dict) -> dict | None:
+    project = db.get("projects", post["projectId"]) or {}
+    return db.get("channels", project.get("channelId") or "")
+
+
+def relink() -> None:
+    """Zieht die Verlinkung in allen Einträgen nach, die noch nicht hochgeladen sind."""
+    with _plan:
+        for post in db.posts():
+            if post["status"] not in ("draft", "planned", "failed") or post["session"]:
+                continue
+            channel = _channel_of(post)
+            wanted = (rights.handle(channel, post["platform"]) or "", post["platform"] == "youtube" and bool(rights.handle(channel, "youtube")) and settings()["linkInTitle"])
+            if channel and (post.get("mention"), post.get("titled")) != wanted and (changes := _linked(post, channel)):
+                db.update("posts", post["id"], **changes)
+
+
+def creator(post: dict) -> dict | None:
+    """Wer im Eintrag verlinkt wird, für die Anzeige im Planer."""
+    channel = _channel_of(post)
+    if channel is None or rights.is_own(channel):
+        return None
+    return {"channelId": channel["id"], "name": channel["name"], "handle": rights.handle(channel, post["platform"]),
+            "searching": not channel.get("handleLookup")}
+
+
 def texts(clip: dict, project: dict) -> dict:
-    channel = db.get("channels", project.get("channelId") or "")
-    credit = rights.public(channel)["credit"] if channel else ""
-    clean = lambda t: t.replace("<", "").replace(">", "").strip()
-    link = f"{credit}: {channel['url']}" if credit else ""
     tags = " ".join(clip["hashtags"])
-    return {"youtube": {"title": clean(clip["shortsTitle"] or clip["title"])[:100],
-                        "description": clean("\n".join(filter(None, [clip["shortsDescription"], link, tags])))[:4900]},
-            "tiktok": {"title": "", "description": "\n".join(filter(None, [clip["tiktokCaption"], credit, tags]))[:2200]}}
+    made = {"youtube": {"title": _clean(clip["shortsTitle"] or clip["title"])[:100],
+                        "description": _clean("\n".join(filter(None, [clip["shortsDescription"], tags])))[:4700]},
+            "tiktok": {"title": "", "description": "\n".join(filter(None, [clip["tiktokCaption"], tags]))[:2000]}}
+    channel = db.get("channels", project.get("channelId") or "")
+    return {p: {**text, **_linked({"platform": p, **text}, channel)} for p, text in made.items()}
 
 
 def allowed(clip: dict) -> dict:
@@ -251,6 +331,9 @@ def allowed(clip: dict) -> dict:
 
 def plan(clip_ids: list[str], platforms: list[str], status: str) -> list[dict]:
     """Verteilt Clips auf die nächsten freien Termine, beste zuerst. Kein Clip doppelt pro Plattform."""
+    for cid in {(db.get("projects", c["projectId"]) or {}).get("channelId") for c in map(lambda i: db.get("clips", i), clip_ids) if c}:
+        if cid:
+            rights.look_up_handles(cid)
     with _plan:
         book, posts, made = settings(), db.posts(), []
         clips = sorted(filter(None, (db.get("clips", c) for c in clip_ids)), key=lambda c: -c["score"])
@@ -265,12 +348,19 @@ def plan(clip_ids: list[str], platforms: list[str], status: str) -> list[dict]:
                 if slot is None:
                     raise UserError("Es gibt keine freien Termine. Wähle mindestens einen Wochentag und eine Uhrzeit.")
                 post = {"id": uuid.uuid4().hex[:12], "clipId": clip["id"], "projectId": clip["projectId"],
-                        "clipTitle": clip["title"], "platform": platform, "publishAt": slot, "status": status, "error": None,
+                        "clipTitle": clip["title"], "platform": platform, "publishAt": slot, "error": None,
+                        # Autopilot: Ohne YouTube-Namen des Originals bleibt es beim Entwurf
+                        "status": "draft" if platform == "youtube" and _name_missing(project) else status,
                         "note": None, "session": None, "remoteId": None, "retryAt": 0, "checkedAt": 0, "sentAt": None,
                         **texts(clip, project)[platform]}
                 db.insert_post(post)
                 made.append(post)
         return made
+
+
+def _name_missing(project: dict) -> bool:
+    channel = db.get("channels", project.get("channelId") or "")
+    return bool(channel) and not rights.is_own(channel) and rights.handle(channel, "youtube") is None
 
 
 def autopilot(cid: str) -> None:
@@ -377,6 +467,8 @@ def _send(post: dict) -> None:
         if clip is None:
             raise UserError("Der Clip wurde gelöscht.")
         allowed(clip)
+        if not post["session"]:  # letzte Sicherung: Der Original-Kanal steht immer in der Beschreibung
+            post = db.update("posts", post["id"], **_linked(post, _channel_of(post)))
         (_youtube if post["platform"] == "youtube" else _tiktok)(post, EXPORTS / clip["id"] / "clip.mp4")
     except Later as problem:
         tries = post.get("tries", 0) + 1
@@ -416,6 +508,10 @@ def _follow_up(post: dict) -> None:
 
 def tick() -> None:
     now = time.time()
+    waiting = {(db.get("projects", p["projectId"]) or {}).get("channelId") for p in db.posts() if p["status"] in ("draft", "planned")}
+    for cid in filter(None, waiting):
+        rights.look_up_handles(cid)
+    relink()
     for post in sorted(db.posts(), key=lambda p: p["publishAt"]):
         if post["status"] == "planned" and post["retryAt"] <= now and (post["platform"] == "youtube" or post["publishAt"] <= now):
             _send(post)

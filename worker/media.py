@@ -229,6 +229,16 @@ def twitch_clips(login: str, hours: int) -> list[dict]:
     return sorted((c for c in found if c["at"] >= oldest), key=lambda c: -c["at"])
 
 
+def twitch_socials(login: str) -> list[str]:
+    """Links, die der Streamer selbst auf seiner Twitch-Seite unter „Über mich“ eingetragen hat."""
+    query = "query($login: String!) { user(login: $login) { channel { socialMedias { url } } } }"
+    reply = httpx.post("https://gql.twitch.tv/gql", headers={"Client-ID": "kimne78kx3ncx6brgo4mv6wki5h1ko"},
+                       json={"query": query, "variables": {"login": login}}, timeout=10)
+    reply.raise_for_status()
+    channel = ((reply.json().get("data") or {}).get("user") or {}).get("channel") or {}
+    return [m["url"] for m in channel.get("socialMedias") or [] if m and m.get("url")]
+
+
 def download_clip(url: str, folder: Path, name: str) -> Path:
     return _download(url, folder, name, {"format": "b[height<=1080]/bv*[height<=1080]+ba/b/bv*+ba"})
 

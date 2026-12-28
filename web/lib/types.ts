@@ -50,6 +50,7 @@ export type Channel = {
   id: string; platform: "youtube" | "twitch"; name: string; url: string; status: "green" | "yellow" | "red";
   watch: { on: boolean | null; checkedAt: number | null; error: string | null };
   clipWatch: { on: boolean | null; checkedAt: number | null; error: string | null };
+  handles: Record<Platform, string | null>;
   canSearch: boolean; checking: boolean; error: string | null; credit: string; request: string;
   auto: { verdict: string; summary: string; sourceUrl: string; quote: string; rules: string[]; at: number } | null;
   manual: { decision: "own" | "allowed" | "blocked"; note: string; at: number } | null;
@@ -59,9 +60,10 @@ export type Post = {
   id: string; clipId: string; projectId: string; clipTitle: string; platform: Platform; publishAt: number;
   status: "draft" | "planned" | "uploading" | "scheduled" | "inbox" | "done" | "failed";
   error: string | null; note: string | null; remoteId: string | null; title: string; description: string;
+  creator: { channelId: string; name: string; handle: string | null; searching: boolean } | null;
 };
 export type PlannerSettings = {
-  times: string[]; weekdays: number[]; platforms: Platform[]; autopilot: boolean; category: string; madeForKids: boolean;
+  times: string[]; weekdays: number[]; platforms: Platform[]; autopilot: boolean; category: string; madeForKids: boolean; linkInTitle: boolean;
 };
 export type Planner = {
   accounts: Record<Platform, { configured: boolean; connected: boolean; name: string | null }>;

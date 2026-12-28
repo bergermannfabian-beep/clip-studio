@@ -2,6 +2,7 @@
 import { ExternalLink, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { HandleField } from "../../components/HandleField";
 import { Button, CopyText, Field, Input, Notice, Select, Toggle } from "../../components/ui";
 import { api, message } from "../../lib/api";
 import type { Planner, PlannerSettings, Platform, Post } from "../../lib/types";
@@ -141,11 +142,13 @@ export default function PlannerPage() {
             <h2 className="font-semibold">Einplanen für</h2>
             {(["youtube", "tiktok"] as const).map((p) => <Toggle key={p} label={NAMES[p]} checked={settings.platforms.includes(p)} onChange={(on) => save({ platforms: on ? [...settings.platforms, p] : settings.platforms.filter((x) => x !== p) })} />)}
             <Field label="YouTube-Kategorie"><Select value={settings.category} onChange={(e) => save({ category: e.target.value })}><option value="20">Gaming</option><option value="24">Unterhaltung</option><option value="23">Comedy</option><option value="22">Menschen und Blogs</option></Select></Field>
+            <Toggle label="Original-Kanal auch im Titel verlinken" checked={settings.linkInTitle} onChange={(linkInTitle) => save({ linkInTitle })} />
+            <p className="text-xs leading-relaxed text-mute">In der Beschreibung steht er immer.</p>
             <Toggle label="Videos sind speziell für Kinder" checked={settings.madeForKids} onChange={(madeForKids) => save({ madeForKids })} />
           </div>
           <div className="rounded-xl bg-panel p-3.5">
             <Toggle label="Autopilot" checked={settings.autopilot} onChange={(autopilot) => save({ autopilot })} />
-            <p className="mt-1 text-xs leading-relaxed text-mute">Jeder fertig gerenderte Clip wird ohne Rückfrage auf den nächsten freien Termin gelegt und auf YouTube veröffentlicht. Bei TikTok bleibt es beim Entwurf. Gilt nur für freigegebene Kanäle.</p>
+            <p className="mt-1 text-xs leading-relaxed text-mute">Jeder fertig gerenderte Clip wird ohne Rückfrage auf den nächsten freien Termin gelegt und auf YouTube veröffentlicht. Bei TikTok bleibt es beim Entwurf. Fehlt der YouTube-Name des Original-Kanals, bleibt der Clip ein Entwurf. Gilt nur für freigegebene Kanäle.</p>
           </div>
         </aside>
       </div>
@@ -166,6 +169,7 @@ function Item({ post: p, connected, change, run }: { post: Post; connected: bool
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{p.title || p.clipTitle}</p>
           <p className="mt-0.5 text-sm text-mute">{NAMES[p.platform]}: <span style={{ color }}>{label}</span></p>
+          {p.creator && ["draft", "planned", "failed"].includes(p.status) ? <HandleField channelId={p.creator.channelId} name={p.creator.name} platform={p.platform} handle={p.creator.handle} searching={p.creator.searching} onChange={() => run(async () => {})} /> : null}
           {p.error || p.note ? <p className={`mt-1 text-sm ${p.error ? "text-coral" : "text-mute"}`}>{p.error ?? p.note}</p> : null}
           <div className="mt-1 -ml-2 flex flex-wrap">
             {p.status === "draft" ? <Button tone="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Schließen" : "Bearbeiten"}</Button> : null}

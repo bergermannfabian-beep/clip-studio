@@ -7,7 +7,7 @@ import re
 import threading
 import time
 import uuid
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from pydantic import BaseModel, ValidationError
 
@@ -77,6 +77,68 @@ def resolve(text: str) -> dict:
     return from_info(media.fetch_info(url))
 
 
+# ---------- @-Namen für die Verlinkung ----------
+
+HANDLE = {"youtube": r"[\w.\-·]{3,30}", "tiktok": r"[\w.]{2,24}"}
+LOOKUP_EVERY = 7 * 24 * 3600
+
+
+def handle(channel: dict | None, platform: str) -> str | None:
+    """@Name auf der Plattform. None: unbekannt, "": Der Kanal hat dort kein Konto."""
+    return ((channel or {}).get("handles") or {}).get(platform)
+
+
+def is_own(channel: dict) -> bool:
+    return (channel["manual"] or {}).get("decision") == "own"
+
+
+def parse_handle(platform: str, text: str) -> str:
+    """Nimmt @name, name oder den Link zum Kanal."""
+    text = unquote(text.strip())
+    link = re.search(rf"{platform}\.com/@({HANDLE[platform]})", text, re.I)
+    name = link.group(1) if link else text.removeprefix("@")
+    if not re.fullmatch(HANDLE[platform], name):
+        raise UserError("Trag den Namen mit @ ein, so wie er auf dem Kanal steht. Zum Beispiel @beispielkanal.")
+    return "@" + name
+
+
+def set_handle(cid: str, platform: str, name: str) -> dict:
+    channel = db.get("channels", cid)
+    return db.update("channels", cid, handles={**(channel.get("handles") or {}), platform: name})
+
+
+def _youtube_handle(url: str) -> str | None:
+    if "/@" not in url:  # alte Adressen wie /channel/UC… oder /c/name
+        info = media.fetch_channel(url)
+        url = next((u for u in (info.get("uploader_url"), info.get("channel_url")) if u and "/@" in u), "")
+        if not url and str(info.get("uploader_id") or "").startswith("@"):
+            return info["uploader_id"]
+    return parse_handle("youtube", url) if "/@" in url else None
+
+
+def look_up_handles(cid: str) -> dict | None:
+    """Sucht fehlende @-Namen. Eingaben des Nutzers bleiben immer stehen."""
+    channel = db.get("channels", cid)
+    if channel is None or is_own(channel) or time.time() < channel.get("handleLookup", 0):
+        return channel
+    found: dict = {}
+    wait = LOOKUP_EVERY
+    try:
+        links = [channel["url"]] if channel["platform"] == "youtube" else media.twitch_socials(cid.split(":", 1)[1])
+        for link in links:
+            host = (urlparse(link if "//" in link else "https://" + link).hostname or "").lower()
+            if (host == "youtube.com" or host.endswith(".youtube.com")) and not found.get("youtube"):
+                found["youtube"] = _youtube_handle(link)
+            elif (host == "tiktok.com" or host.endswith(".tiktok.com")) and "/@" in link and not found.get("tiktok"):
+                found["tiktok"] = parse_handle("tiktok", link)
+    except Exception as error:  # ohne Fund fragt der Planer nach dem Namen
+        print("Kanalname:", error)
+        wait = 600
+    known = db.get("channels", cid).get("handles") or {}
+    merged = {p: known[p] if known.get(p) is not None else found.get(p) for p in HANDLE}
+    return db.update("channels", cid, handles=merged, handleLookup=time.time() + wait)
+
+
 def status(channel: dict | None) -> str:
     """green, yellow oder red. Die Entscheidung des Nutzers geht vor."""
     if channel is None:
@@ -92,11 +154,12 @@ def status(channel: dict | None) -> str:
 
 
 def public(channel: dict) -> dict:
-    auto, manual = channel["auto"] or {}, channel["manual"] or {}
-    own = manual.get("decision") == "own"
+    auto = channel["auto"] or {}
+    own = is_own(channel)
     return {**{k: channel[k] for k in ("id", "platform", "name", "url", "auto", "manual", "checking", "error")},
             "watch": {k: (channel.get("watch") or {}).get(k) for k in ("on", "checkedAt", "error")},
             "clipWatch": {k: (channel.get("clipWatch") or {}).get(k) for k in ("on", "checkedAt", "error")},
+            "handles": {p: handle(channel, p) for p in HANDLE},
             "canSearch": can_search(), "status": status(channel), "credit": "" if own else auto.get("credit") or f"Clip von {channel['name']}",
             "request": _request(channel["name"], auto.get("language") or "de")}
 

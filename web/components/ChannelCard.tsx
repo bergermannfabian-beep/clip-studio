@@ -3,6 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { api, message } from "../lib/api";
 import type { Channel } from "../lib/types";
+import { HandleField } from "./HandleField";
 import { Button, CopyText, Input, Notice, Toggle } from "./ui";
 
 const LAMPS = { green: ["#5CE1D0", "Erlaubt"], yellow: ["#FFD28A", "Unklar"], red: ["#FF8A70", "Gesperrt"] } as const;
@@ -60,6 +61,11 @@ export function ChannelCard({ channel, onChange, open = false, waiting = false }
               : "Startet mit dem neuesten Video, sieht dann alle 30 Minuten nach und rendert die 3 besten Clips."}
           </p>
           {channel.watch.on && channel.watch.error ? <p className="mt-1 text-xs leading-relaxed text-coral">{channel.watch.error}</p> : null}
+        </div>
+      ) : null}
+      {status === "green" && !open && manual?.decision !== "own" ? (
+        <div className="mt-2 rounded-lg bg-deep px-3 py-2">
+          {(["youtube", "tiktok"] as const).map((p) => <HandleField key={p} channelId={channel.id} name={channel.name} platform={p} handle={channel.handles[p]} onChange={onChange} />)}
         </div>
       ) : null}
       {status === "green" && !open && channel.platform === "twitch" ? (

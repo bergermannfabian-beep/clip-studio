@@ -404,6 +404,19 @@ def decide(cid: str, body: Decision):
     return rights.public(channel)
 
 
+class Handle(BaseModel):
+    platform: str = Field(pattern="^(youtube|tiktok)$")
+    name: str = Field(max_length=200)  # leer: Der Kanal hat dort kein Konto
+
+
+@app.put("/api/channels/{cid}/handle")
+def save_handle(cid: str, body: Handle):
+    need(db.get("channels", cid), "Kanal")
+    channel = rights.set_handle(cid, body.platform, rights.parse_handle(body.platform, body.name) if body.name.strip() else "")
+    publish.relink()
+    return rights.public(channel)
+
+
 @app.post("/api/channels/open")
 def open_channel(body: ChannelRequest):
     """Legt den Kanal an, ohne ihn zu prüfen, und gibt ihn zurück."""
@@ -541,7 +554,7 @@ def thumbnail(cid: str):
 @app.get("/api/planner")
 def planner():
     return {"accounts": publish.accounts(), "settings": publish.settings(),
-            "posts": sorted(db.posts(), key=lambda p: p["publishAt"])}
+            "posts": [{**p, "creator": publish.creator(p)} for p in sorted(db.posts(), key=lambda p: p["publishAt"])]}
 
 
 class PlannerSettings(BaseModel):
@@ -551,6 +564,7 @@ class PlannerSettings(BaseModel):
     autopilot: bool
     category: str = Field(pattern="^(20|22|23|24)$")
     madeForKids: bool
+    linkInTitle: bool = True
 
 
 @app.put("/api/planner")
@@ -562,6 +576,7 @@ def save_planner(body: PlannerSettings):
     if body.autopilot and not body.platforms:
         raise HTTPException(400, "Wähle mindestens eine Plattform für den Autopiloten.")
     db.put_note("publish", body.model_dump())
+    publish.relink()
     return publish.settings()
 
 

@@ -182,6 +182,10 @@ Entwicklung mit automatischem Neuladen: `npm run dev`.
 
 Verwende nur Videos und Musik, an denen du die Rechte hast, und beachte die Nutzungsbedingungen der Plattformen. Remotion ist für Einzelpersonen und kleine Firmen kostenlos, größere Firmen brauchen eine Lizenz: https://www.remotion.dev/license. Die Untertitel-Schriften stehen unter der SIL Open Font License, das Gesichtsmodell YuNet unter MIT.
 
+## Verlinkung des Original-Kanals
+
+Jeder Clip nennt den Original-Kanal in der Beschreibung und auf YouTube auch im Titel, mit @-Namen. Bei YouTube-Videos ist der Name bekannt. Bei Twitch schaut Clip Studio nach, welche Links der Streamer auf seiner Twitch-Seite eingetragen hat. Fehlt der Name, trägst du ihn im Planer oder unter „Kanäle“ einmal ein.
+
 ## Rechtliches
 
 [Datenschutzerklärung](PRIVACY.md) und [Nutzungsbedingungen](TERMS.md)
