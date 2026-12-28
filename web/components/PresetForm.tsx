@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { message, upload } from "../lib/api";
 import type { Preset } from "../lib/types";
 import { FONTS } from "../remotion/fonts";
-import { Field, Input, Notice, Select, Slider, Toggle } from "./ui";
+import { Button, Field, Input, Notice, Select, Slider, Toggle } from "./ui";
 
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   <fieldset className="border-t border-line py-5">
@@ -74,7 +74,12 @@ export function PresetForm({ preset, onChange }: { preset: Preset; onChange: (p:
         <Toggle label="Alles in Großbuchstaben" checked={captions.uppercase} onChange={(uppercase) => set("captions", { uppercase })} />
         <Slider label="Größe" value={captions.size} min={48} max={140} step={2} unit=" px" onChange={(size) => set("captions", { size })} />
         <Slider label="Wörter pro Einblendung" value={captions.maxWords} min={1} max={6} step={1} onChange={(maxWords) => set("captions", { maxWords })} />
-        <Slider label="Abstand vom unteren Rand" value={captions.bottomPct} min={20} max={65} step={1} unit=" %" onChange={(bottomPct) => set("captions", { bottomPct })} />
+        {captions.pos ? (
+          <div>
+            <Slider label="Höhe im Bild" value={(1 - captions.pos.y) * 100} min={6} max={94} step={1} unit=" %" onChange={(v) => set("captions", { pos: { ...captions.pos!, y: 1 - v / 100 } })} />
+            <Button tone="quiet" className="-ml-2" onClick={() => set("captions", { pos: null })}>Automatisch platzieren</Button>
+          </div>
+        ) : <Slider label="Abstand vom unteren Rand" value={captions.bottomPct} min={6} max={94} step={1} unit=" %" onChange={(bottomPct) => set("captions", { bottomPct })} />}
         <Slider label="Kontur" value={captions.outline} min={0} max={10} step={1} unit=" px" onChange={(outline) => set("captions", { outline })} />
         <Color label="Textfarbe" value={captions.color} onChange={(color) => set("captions", { color })} />
         <Color label="Aktives Wort" value={captions.activeColor} onChange={(activeColor) => set("captions", { activeColor })} />

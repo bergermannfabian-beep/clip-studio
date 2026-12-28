@@ -511,6 +511,10 @@ def tick() -> None:
     waiting = {(db.get("projects", p["projectId"]) or {}).get("channelId") for p in db.posts() if p["status"] in ("draft", "planned")}
     for cid in filter(None, waiting):
         rights.look_up_handles(cid)
+    # Die übrigen freigegebenen Kanäle nach und nach, damit der Name schon da ist, wenn ein Clip eingeplant wird
+    fresh = next((c for c in db.channels() if rights.status(c) == "green" and not rights.is_own(c) and now >= c.get("handleLookup", 0)), None)
+    if fresh:
+        rights.look_up_handles(fresh["id"])
     relink()
     for post in sorted(db.posts(), key=lambda p: p["publishAt"]):
         if post["status"] == "planned" and post["retryAt"] <= now and (post["platform"] == "youtube" or post["publishAt"] <= now):

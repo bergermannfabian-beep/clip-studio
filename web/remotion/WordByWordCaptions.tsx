@@ -1,22 +1,21 @@
 import React from "react";
 import { spring, useCurrentFrame, useVideoConfig } from "remotion";
-import type { Preset } from "../lib/types";
+import type { Point, Preset } from "../lib/types";
 import { font } from "./fonts";
 import type { CaptionPage } from "./timeline";
 
-const MAX_WIDTH = 800; // lässt rechts Platz für die Buttons von TikTok und Shorts
+export const MAX_WIDTH = 800; // lässt rechts Platz für die Buttons von TikTok und Shorts
 
-export const WordByWordCaptions: React.FC<{ pages: CaptionPage[]; preset: Preset; seam: boolean }> = ({ pages, preset, seam }) => {
+export const WordByWordCaptions: React.FC<{ pages: CaptionPage[]; preset: Preset; at: Point; split: boolean }> = ({ pages, preset, at, split }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const style = preset.captions;
   const page = pages.find((p) => frame >= p.from && frame < p.to);
   if (!style.enabled || !page) return null;
-  // Auf der Trennlinie rückt der Text unter das Hook-Banner, solange es zu sehen ist
+  // Liegt der Text auf dem Hook-Banner, rückt er darunter, solange es zu sehen ist
   const hook = preset.hook.enabled && frame < preset.hook.seconds * fps;
-  const place: React.CSSProperties = seam
-    ? { top: 1920 * preset.layout.faceShare + (hook ? 150 : 0), transform: "translateY(-50%)" }
-    : { bottom: `${style.bottomPct}%`, transform: "translateY(50%)" };
+  const banner = split ? 1920 * preset.layout.faceShare : 290;
+  const top = hook && Math.abs(1920 * at.y - banner) < 150 ? banner + 150 : 1920 * at.y;
   const face = font(style.font);
   const longest = Math.max(...page.words.map((w) => w.text.length));
   const size = Math.min(style.size, MAX_WIDTH / (longest * face.width * (style.uppercase ? 1.12 : 1)));
@@ -24,10 +23,10 @@ export const WordByWordCaptions: React.FC<{ pages: CaptionPage[]; preset: Preset
   return (
     <div
       style={{
-        position: "absolute", left: (1080 - MAX_WIDTH) / 2, width: MAX_WIDTH,
+        position: "absolute", left: 1080 * at.x - MAX_WIDTH / 2, top, transform: "translateY(-50%)", width: MAX_WIDTH,
         display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "baseline",
         columnGap: size * 0.36, rowGap: size * 0.02, fontFamily: `"${face.family}", sans-serif`, fontSize: size, lineHeight: 1.12,
-        textTransform: style.uppercase ? "uppercase" : "none", ...place,
+        textTransform: style.uppercase ? "uppercase" : "none",
       }}
     >
       {page.words.map((word, i) => {

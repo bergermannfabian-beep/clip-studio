@@ -477,6 +477,11 @@ class Rect(BaseModel):
     h: float = Field(gt=0.02, le=1)
 
 
+class Point(BaseModel):
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+
+
 class Word(BaseModel):
     word: str = Field(max_length=80)
     start: float
@@ -491,7 +496,8 @@ class ClipPatch(BaseModel):
     presetId: str | None = None
     layout: str | None = Field(None, pattern="^(split|crop)$")
     cutPauses: bool | None = None
-    captionMode: str | None = Field(None, pattern="^(bottom|seam|off)$")
+    captionMode: str | None = Field(None, pattern="^(bottom|seam|free|off)$")
+    captionPos: Point | None = None
     faceRect: Rect | None = None
     gameRect: Rect | None = None
     selected: bool | None = None
@@ -508,6 +514,9 @@ def patch_clip(cid: str, body: ClipPatch):
         if end - start < 3 or end - start > MAX_CLIP + 0.01:
             raise HTTPException(400, "Ein Clip muss zwischen 3 und 58 Sekunden lang sein.")
         changes.update(startSec=round(start, 3), endSec=round(end, 3))
+    done = clip.get("render") or {}
+    if done.get("status") == "done" and any(k != "selected" and clip.get(k) != v for k, v in changes.items()):
+        changes["render"] = {**done, "stale": True}
     return db.update("clips", cid, **changes)
 
 

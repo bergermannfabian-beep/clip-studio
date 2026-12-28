@@ -1,4 +1,4 @@
-import type { Clip, Preset, Rect } from "../lib/types";
+import type { CaptionMode, Clip, Point, Preset, Rect } from "../lib/types";
 
 /** Ein Stück Originalvideo auf der Ausgabe-Zeitachse. Alle Werte in Frames der Komposition. */
 export type Segment = { from: number; frames: number; source: number; removed: number };
@@ -40,11 +40,19 @@ function pauses(clip: Clip, maxPause: number): [number, number][] {
 /** Fertige Twitch-Clips bleiben ganz: In den Sprechpausen läuft oft genau das, worauf reagiert wird. */
 export const cutsPauses = (clip: Clip, preset: Preset): boolean => clip.cutPauses ?? (preset.pacing.removeSilence && !clip.twitchId);
 
-/** Bei Twitch-Clips im Split-Screen stehen Untertitel auf der Trennlinie, damit sie das Video nicht verdecken. */
-export const captionMode = (clip: Clip | null, split: boolean): "bottom" | "seam" | "off" => {
-  const mode = clip?.captionMode ?? (clip?.twitchId ? "seam" : "bottom");
+/** Von Hand verschoben geht vor. Sonst stehen Untertitel bei Twitch-Clips im Split-Screen auf der Trennlinie, damit sie das Video nicht verdecken. */
+export const captionMode = (clip: Clip | null, preset: Preset, split: boolean): CaptionMode => {
+  const mode = clip?.captionMode ?? (preset.captions.pos ? "free" : clip?.twitchId ? "seam" : "bottom");
   return mode === "seam" && !split ? "bottom" : mode;
 };
+
+/** Mitte der Untertitel im Bild, egal wie sie platziert wurden. */
+export function captionPoint(clip: Clip | null, preset: Preset, split: boolean): Point {
+  const mode = captionMode(clip, preset, split);
+  if (mode === "seam") return { x: 0.5, y: preset.layout.faceShare };
+  const moved = mode === "free" ? clip?.captionPos ?? preset.captions.pos : null;
+  return moved ?? { x: 0.5, y: 1 - preset.captions.bottomPct / 100 };
+}
 
 export function buildTimeline(clip: Clip, preset: Preset, fps: number): Timeline {
   const start = Math.max(0, clip.startSec - clip.mediaStart);

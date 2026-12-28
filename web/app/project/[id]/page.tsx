@@ -1,17 +1,18 @@
 "use client";
 import type { PlayerRef } from "@remotion/player";
-import { CalendarPlus, Download, RotateCcw } from "lucide-react";
+import { CalendarPlus, Download, Move, RotateCcw } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CaptionMover, inFrame } from "../../../components/CaptionMover";
 import { ChannelCard } from "../../../components/ChannelCard";
 import { RegionEditor } from "../../../components/RegionEditor";
 import { TrimTimeline } from "../../../components/TrimTimeline";
-import { Bar, Button, CopyText, Field, Input, Notice, Select, Toggle } from "../../../components/ui";
+import { Bar, Button, CopyText, Field, Input, Notice, Select, Slider, Toggle } from "../../../components/ui";
 import { api, clock, message } from "../../../lib/api";
-import type { Channel, Clip, Planner, PresetBook, Project } from "../../../lib/types";
-import { activeLayout, buildTimeline, captionMode, cutsPauses } from "../../../remotion/timeline";
+import type { Channel, Clip, Planner, Point, Preset, PresetBook, Project } from "../../../lib/types";
+import { activeLayout, buildTimeline, captionMode, captionPoint, cutsPauses } from "../../../remotion/timeline";
 
 const Preview = dynamic(() => import("../../../components/Preview"), { ssr: false, loading: () => <div className="aspect-9/16 w-full rounded-xl bg-panel" /> });
 const TABS = ["Text", "Style", "Veröffentlichen"] as const;
@@ -27,6 +28,7 @@ export default function Studio() {
   const [current, setCurrent] = useState<string | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Text");
   const [safeZone, setSafeZone] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState("");
   const player = useRef<PlayerRef | null>(null);
@@ -60,7 +62,8 @@ export default function Studio() {
     setClips((list) => list.map((c) => (c.id === cid ? { ...c, ...patch } : c)));
   };
   const save = async (cid: string, patch: Partial<Clip>) => {
-    local(cid, patch);
+    const render = clips.find((c) => c.id === cid)?.render;
+    local(cid, render?.status === "done" && Object.keys(patch).some((k) => k !== "selected") ? { ...patch, render: { ...render, stale: true } } : patch);
     try { await api(`clips/${cid}`, "PATCH", patch); setError(""); } catch (e) { setError(message(e)); }
     edits.current++;
   };
@@ -76,6 +79,17 @@ export default function Studio() {
       router.push("/planer");
     } catch (e) { setError(message(e)); }
   };
+  /** Legt die Position im Style ab. Clips dieses Projekts, die eine eigene hatten, folgen ihr wieder. */
+  const moveAll = async (preset: Preset, pos: Point) => {
+    if (!book) return;
+    const next = { ...book, presets: book.presets.map((p) => (p.id === preset.id ? { ...p, captions: { ...p.captions, pos } } : p)) };
+    try {
+      await api("presets", "PUT", next);
+      setBook(next);
+      for (const c of clips) if (c.captionMode !== "off") await save(c.id, { captionMode: null, captionPos: null });
+      setMoving(false);
+    } catch (e) { setError(message(e)); }
+  };
   const act = async (path: string) => {
     try { await api(`projects/${id}/${path}`, "POST"); } catch (e) { setError(message(e)); }
     await load();
@@ -86,6 +100,9 @@ export default function Studio() {
   const clip = clips.find((c) => c.id === current) ?? clips.find((c) => c.status === "ready") ?? null;
   const presetOf = (c: Clip) => book.presets.find((p) => p.id === (c.presetId ?? project.presetId)) ?? book.presets[0];
   const preset = clip ? presetOf(clip) : null;
+  const split = !!clip && !!preset && activeLayout(clip, preset) === "split";
+  const captions = clip && preset ? captionMode(clip, preset, split) : "off";
+  const spot = clip && preset ? captionPoint(clip, preset, split) : { x: 0.5, y: 0.73 };
   const ready = clips.filter((c) => c.status === "ready");
   const chosen = ready.filter((c) => c.selected && !rendering(c));
   const finished = clips.filter((c) => c.render?.status === "done");
@@ -167,7 +184,28 @@ export default function Studio() {
           {clip && preset ? (
             <>
               <section aria-label="Vorschau" className="min-w-0">
-                <div className="mx-auto w-full max-w-[300px] md:max-w-[clamp(220px,31vh,360px)]"><Preview clip={clip} preset={preset} safeZone={safeZone} playerRef={player} /></div>
+                <div className="mx-auto w-full max-w-[300px] md:max-w-[clamp(220px,31vh,360px)]">
+                  <div className="relative">
+                    <Preview clip={clip} preset={preset} safeZone={safeZone} playerRef={player} />
+                    {moving && captions !== "off" ? <CaptionMover at={spot} onMove={(captionPos) => local(clip.id, { captionMode: "free", captionPos })} onCommit={(captionPos) => save(clip.id, { captionMode: "free", captionPos })} /> : null}
+                  </div>
+                </div>
+                {captions !== "off" ? (
+                  <div className="mx-auto mt-3 max-w-sm">
+                    <div className="flex justify-center"><Button tone={moving ? "main" : "plain"} aria-pressed={moving} onClick={() => setMoving(!moving)}><Move size={16} /> {moving ? "Fertig" : "Untertitel verschieben"}</Button></div>
+                    {moving ? (
+                      <div className="mt-3 rounded-xl bg-panel p-3.5">
+                        <p className="mb-3 text-sm text-mute">Zieh den Rahmen im Bild dorthin, wo die Untertitel stehen sollen.</p>
+                        <div onPointerUp={() => save(clip.id, { captionMode: "free", captionPos: spot })} onKeyUp={() => save(clip.id, { captionMode: "free", captionPos: spot })}><Slider label="Höhe im Bild" value={(1 - spot.y) * 100} min={6} max={94} step={1} unit=" %" onChange={(v) => local(clip.id, { captionMode: "free", captionPos: inFrame({ x: spot.x, y: 1 - v / 100 }) })} /></div>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <Button onClick={() => moveAll(preset, spot)}>Für alle Clips übernehmen</Button>
+                          {clip.captionMode || clip.captionPos ? <Button tone="quiet" onClick={() => save(clip.id, { captionMode: null, captionPos: null })}>Zurücksetzen</Button> : null}
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-mute">„Für alle Clips“ gilt auch für neue Clips mit dem Style „{preset.name}“.</p>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
                 <div className="mt-2 flex justify-center"><Toggle label="Verdeckte Bereiche von TikTok und Shorts zeigen" checked={safeZone} onChange={setSafeZone} /></div>
                 <div className="mt-3">
                   <TrimTimeline clip={clip} preset={preset} playerRef={player}
@@ -219,8 +257,8 @@ export default function Studio() {
                       </div>
                       <Toggle label="Sprechpausen herausschneiden" checked={cutsPauses(clip, preset)} onChange={(cutPauses) => save(clip.id, { cutPauses })} />
                       <Field label="Untertitel für diesen Clip" hint="„Aus“ passt, wenn der Streamer schon eigene Untertitel im Bild hat.">
-                        <Select value={captionMode(clip, activeLayout(clip, preset) === "split")} onChange={(e) => save(clip.id, { captionMode: e.target.value as Clip["captionMode"] })}>
-                          <option value="bottom">Unten im Bild</option>{activeLayout(clip, preset) === "split" ? <option value="seam">Zwischen Facecam und Gameplay</option> : null}<option value="off">Aus</option>
+                        <Select value={captions} onChange={(e) => save(clip.id, { captionMode: e.target.value as Clip["captionMode"], ...(e.target.value === "free" ? { captionPos: spot } : {}) })}>
+                          <option value="bottom">Unten im Bild</option>{split ? <option value="seam">Zwischen Facecam und Gameplay</option> : null}<option value="free">Von Hand verschoben</option><option value="off">Aus</option>
                         </Select>
                       </Field>
                       <Field label="Layout für diesen Clip">
@@ -269,8 +307,9 @@ function Result({ clip, seconds, onRender }: { clip: Clip; seconds: number; onRe
       {r?.status === "failed" ? <Notice tone="error">{r.error}</Notice> : null}
       {r?.status === "done" ? (
         <>
-          {Math.abs(seconds - (r.seconds ?? 0)) > 0.3 ? <Notice tone="error">Diese Datei ist noch die alte Fassung mit {String(r.seconds).replace(".", ",")} s. Mit den aktuellen Einstellungen wird der Clip {seconds.toFixed(1).replace(".", ",")} s lang. Rendere ihn neu.</Notice> : null}
-          <p className="text-sm text-mute">1080 × 1920, {String(r.seconds).replace(".", ",")} s, {(r.size! / 1e6).toFixed(1).replace(".", ",")} MB, {r.lufs!.toFixed(1).replace(".", ",")} LUFS</p>
+          {Math.abs(seconds - (r.seconds ?? 0)) > 0.3 ? <Notice tone="error">Diese Datei ist noch die alte Fassung mit {String(r.seconds).replace(".", ",")} s. Mit den aktuellen Einstellungen wird der Clip {seconds.toFixed(1).replace(".", ",")} s lang. Rendere ihn neu.</Notice>
+            : r.stale ? <Notice tone="error">Du hast den Clip nach dem Rendern geändert. Die Änderung ist erst nach einem neuen Render im Video.</Notice> : null}
+          <p className="text-sm text-mute">Full HD (1080p), 1080 × 1920, {String(r.seconds).replace(".", ",")} s, {(r.size! / 1e6).toFixed(1).replace(".", ",")} MB, {r.lufs!.toFixed(1).replace(".", ",")} LUFS</p>
           <div className="flex flex-wrap gap-2">
             <a className={`${link} bg-aqua text-deep hover:bg-[#86ebde]`} href={`/api/clips/${clip.id}/video?download=1`} download><Download size={16} /> Video laden</a>
             <a className={`${link} bg-raised hover:bg-line`} href={`/api/clips/${clip.id}/thumbnail`} download>Thumbnail laden</a>

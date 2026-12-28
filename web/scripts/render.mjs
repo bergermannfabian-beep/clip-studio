@@ -36,7 +36,7 @@ await renderStill({
   frame: Math.min(composition.durationInFrames - 1, Math.round(composition.fps * 1.2)),
 });
 await renderMedia({
-  ...shared, composition, outputLocation: job.video, codec: "h264", crf: 18, pixelFormat: "yuv420p", colorSpace: "bt709",
-  imageFormat: "jpeg", jpegQuality: 92, audioCodec: "aac", audioBitrate: "320k", x264Preset: "veryfast",
+  ...shared, composition, outputLocation: job.video, codec: "h264", crf: 16, pixelFormat: "yuv420p", colorSpace: "bt709",
+  imageFormat: "jpeg", jpegQuality: 98, audioCodec: "aac", audioBitrate: "320k", x264Preset: "fast",
   onProgress: ({ progress }) => console.log(`PROGRESS ${progress.toFixed(4)}`),
 });

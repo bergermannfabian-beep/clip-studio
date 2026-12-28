@@ -6,7 +6,7 @@ import { HookBanner } from "./HookBanner";
 import { LayoutSmartCrop } from "./LayoutSmartCrop";
 import { LayoutSplitScreen } from "./LayoutSplitScreen";
 import { SafeZone } from "./SafeZone";
-import { activeLayout, buildTimeline, captionMode, type CaptionPage } from "./timeline";
+import { activeLayout, buildTimeline, captionMode, captionPoint, type CaptionPage } from "./timeline";
 import { Watermark } from "./Watermark";
 import { WordByWordCaptions } from "./WordByWordCaptions";
 
@@ -29,7 +29,7 @@ export const ClipComposition: React.FC<StudioProps> = ({ clip, preset, mediaBase
   const { fps } = useVideoConfig();
   const timeline = useMemo(() => (clip ? buildTimeline(clip, preset, fps) : null), [clip, preset, fps]);
   const mode = activeLayout(clip, preset);
-  const captions = captionMode(clip, mode === "split");
+  const captions = captionMode(clip, preset, mode === "split");
   const Layout = mode === "split" ? LayoutSplitScreen : LayoutSmartCrop;
   return (
     <AbsoluteFill style={{ background: preset.brand.ground }}>
@@ -40,7 +40,7 @@ export const ClipComposition: React.FC<StudioProps> = ({ clip, preset, mediaBase
       )}
       <Watermark preset={preset} assetBase={assetBase} />
       <HookBanner text={clip ? clip.suggestedHook : "Dein Hook steht hier"} preset={preset} split={mode === "split"} />
-      {captions === "off" ? null : <WordByWordCaptions pages={timeline?.pages ?? samplePages(fps, preset.captions.maxWords)} preset={preset} seam={captions === "seam"} />}
+      {captions === "off" ? null : <WordByWordCaptions pages={timeline?.pages ?? samplePages(fps, preset.captions.maxWords)} preset={preset} at={captionPoint(clip, preset, mode === "split")} split={mode === "split"} />}
       {timeline?.whooshes.map((from) => (
         <Sequence key={from} from={Math.max(0, from - Math.round(fps * 0.16))} durationInFrames={fps}>
           <Audio src={staticFile("sfx/whoosh.wav")} volume={preset.pacing.sfxVolume} />
