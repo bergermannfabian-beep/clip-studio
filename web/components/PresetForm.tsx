@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { message, upload } from "../lib/api";
 import type { Preset } from "../lib/types";
+import { outroOf } from "../remotion/timeline";
 import { FONTS } from "../remotion/fonts";
 import { Button, Field, Input, Notice, Select, Slider, Toggle } from "./ui";
 
@@ -53,8 +54,9 @@ function FilePick({ label, value, accept, onChange }: { label: string; value: st
 }
 
 export function PresetForm({ preset, onChange }: { preset: Preset; onChange: (p: Preset) => void }) {
-  const set = <K extends "layout" | "captions" | "pacing" | "brand" | "hook" | "audio" | "export">(key: K, patch: Partial<Preset[K]>) =>
+  const set = <K extends "layout" | "captions" | "pacing" | "brand" | "hook" | "audio" | "export" | "outro">(key: K, patch: Partial<Preset[K]>) =>
     onChange({ ...preset, [key]: { ...preset[key], ...patch } });
+  const outro = outroOf(preset);
   const { layout, captions, pacing, brand, hook, audio } = preset;
   return (
     <div>
@@ -110,6 +112,14 @@ export function PresetForm({ preset, onChange }: { preset: Preset; onChange: (p:
       <Group title="Hook-Banner">
         <Toggle label="Banner am Anfang zeigen" checked={hook.enabled} onChange={(enabled) => set("hook", { enabled })} />
         <Slider label="Dauer" value={hook.seconds} min={1} max={6} step={0.5} digits={1} unit=" s" onChange={(seconds) => set("hook", { seconds })} />
+      </Group>
+      <Group title="Abspann mit Logo">
+        <Toggle label="Nach jedem Clip zeigen (3,4 s)" checked={outro.enabled} onChange={(enabled) => set("outro", { enabled })} />
+        <Slider label="Lautstärke Abspann" value={outro.volume * 100} min={0} max={100} step={5} unit=" %" onChange={(v) => set("outro", { volume: v / 100 })} />
+        <Field label="Satz über dem Knopf"><Input value={outro.headline} maxLength={40} onChange={(e) => set("outro", { headline: e.target.value })} /></Field>
+        <span className="hidden sm:block" />
+        <Field label="Knopf vor dem Klick" hint="Für TikTok passt „Folgen“."><Input value={outro.button} maxLength={18} onChange={(e) => set("outro", { button: e.target.value })} /></Field>
+        <Field label="Knopf nach dem Klick" hint="Für TikTok passt „Gefolgt“."><Input value={outro.done} maxLength={18} onChange={(e) => set("outro", { done: e.target.value })} /></Field>
       </Group>
       <Group title="Ton und Export">
         <Slider label="Ziel-Lautheit" value={audio.lufs} min={-20} max={-10} step={1} unit=" LUFS" onChange={(lufs) => set("audio", { lufs })} />

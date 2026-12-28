@@ -13,7 +13,7 @@ const browserExecutable = process.env.REMOTION_BROWSER_EXECUTABLE || undefined;
 
 // Das Bundle wird nur neu gebaut, wenn sich der Quellcode geändert hat.
 const hash = createHash("sha1");
-for (const dir of ["remotion", "lib", "public/fonts", "public/sfx"]) {
+for (const dir of ["remotion", "lib", "public/fonts", "public/sfx", "public/logo"]) {
   for (const file of readdirSync(path.join(web, dir)).sort()) {
     const info = statSync(path.join(web, dir, file));
     hash.update(`${dir}/${file}:${info.size}:${info.mtimeMs}`);

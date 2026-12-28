@@ -3,7 +3,7 @@ import type { PlayerRef } from "@remotion/player";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { clock } from "../lib/api";
 import type { Clip, Preset } from "../lib/types";
-import { buildTimeline } from "../remotion/timeline";
+import { buildTimeline, outroFrames } from "../remotion/timeline";
 
 const start0 = (c: Clip) => c.startSec - c.mediaStart;
 const MIN = 3;
@@ -28,7 +28,7 @@ export function TrimTimeline({ clip, preset, playerRef, onChange, onCommit }: {
     const timer = setInterval(() => {
       const frame = playerRef.current?.getCurrentFrame() ?? 0;
       const s = timeline.segments.findLast((x) => frame >= x.from) ?? timeline.segments[0];
-      setHead((s.source + frame - s.from) / fps);
+      setHead((s.source + Math.min(s.frames, frame - s.from)) / fps);
     }, 80);
     return () => clearInterval(timer);
   }, [timeline, fps, playerRef]);
@@ -83,7 +83,7 @@ export function TrimTimeline({ clip, preset, playerRef, onChange, onCommit }: {
       <div className="mb-2 flex flex-wrap justify-between gap-x-4 text-sm text-mute">
         <span>{clock(clip.startSec, true)} bis {clock(clip.endSec, true)}</span>
         <span>
-          Fertig {(timeline.frames / fps).toFixed(1).replace(".", ",")} s
+          Fertig {((timeline.frames + outroFrames(clip, preset, fps)) / fps).toFixed(1).replace(".", ",")} s
           {gaps.length ? `, ${gaps.length} ${gaps.length === 1 ? "Pause" : "Pausen"} entfernt` : ""}
         </span>
       </div>

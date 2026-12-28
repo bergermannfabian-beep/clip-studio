@@ -1,12 +1,13 @@
 import React, { useMemo } from "react";
-import { AbsoluteFill, Audio, Sequence, staticFile, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Freeze, Sequence, staticFile, useVideoConfig } from "remotion";
 import type { StudioProps } from "../lib/types";
 import { loadFonts } from "./fonts";
 import { HookBanner } from "./HookBanner";
 import { LayoutSmartCrop } from "./LayoutSmartCrop";
 import { LayoutSplitScreen } from "./LayoutSplitScreen";
+import { Outro } from "./Outro";
 import { SafeZone } from "./SafeZone";
-import { activeLayout, buildTimeline, captionMode, captionPoint, type CaptionPage } from "./timeline";
+import { activeLayout, buildTimeline, captionMode, captionPoint, outroFrames, outroOf, type CaptionPage } from "./timeline";
 import { Watermark } from "./Watermark";
 import { WordByWordCaptions } from "./WordByWordCaptions";
 
@@ -25,19 +26,22 @@ const samplePages = (fps: number, perPage: number): CaptionPage[] => {
   return pages;
 };
 
-export const ClipComposition: React.FC<StudioProps> = ({ clip, preset, mediaBase, assetBase, safeZone }) => {
+export const ClipComposition: React.FC<StudioProps> = ({ clip, preset, mediaBase, assetBase, safeZone, mixOutro }) => {
   const { fps } = useVideoConfig();
   const timeline = useMemo(() => (clip ? buildTimeline(clip, preset, fps) : null), [clip, preset, fps]);
   const mode = activeLayout(clip, preset);
   const captions = captionMode(clip, preset, mode === "split");
   const Layout = mode === "split" ? LayoutSplitScreen : LayoutSmartCrop;
+  const body = timeline?.frames ?? SAMPLE_FRAMES / 30 * fps;
+  const ending = outroFrames(clip, preset, fps);
+  const picture = (muted: boolean) => clip?.media && timeline ? (
+    <Layout clip={clip} preset={preset} src={mediaBase + clip.media} timeline={timeline} muted={muted} />
+  ) : (
+    <Placeholder split={mode === "split"} share={preset.layout.faceShare} line={preset.brand.primary} ground={preset.brand.ground} />
+  );
   return (
     <AbsoluteFill style={{ background: preset.brand.ground }}>
-      {clip?.media && timeline ? (
-        <Layout clip={clip} preset={preset} src={mediaBase + clip.media} timeline={timeline} />
-      ) : (
-        <Placeholder split={mode === "split"} share={preset.layout.faceShare} line={preset.brand.primary} ground={preset.brand.ground} />
-      )}
+      {picture(false)}
       <Watermark preset={preset} assetBase={assetBase} />
       <HookBanner text={clip ? clip.suggestedHook : "Dein Hook steht hier"} preset={preset} split={mode === "split"} />
       {captions === "off" ? null : <WordByWordCaptions pages={timeline?.pages ?? samplePages(fps, preset.captions.maxWords)} preset={preset} at={captionPoint(clip, preset, mode === "split")} split={mode === "split"} />}
@@ -46,6 +50,11 @@ export const ClipComposition: React.FC<StudioProps> = ({ clip, preset, mediaBase
           <Audio src={staticFile("sfx/whoosh.wav")} volume={preset.pacing.sfxVolume} />
         </Sequence>
       ))}
+      {ending ? (
+        <Sequence from={body} durationInFrames={ending} premountFor={fps}>
+          <Outro settings={mixOutro ? { ...outroOf(preset), volume: 0 } : outroOf(preset)} still={<Freeze frame={body - 1}>{picture(true)}</Freeze>} />
+        </Sequence>
+      ) : null}
       {safeZone ? <SafeZone /> : null}
     </AbsoluteFill>
   );

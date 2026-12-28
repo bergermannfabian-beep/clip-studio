@@ -1,5 +1,6 @@
 """Download (yt-dlp) und ffmpeg-Schritte."""
 import json
+import math
 import os
 import re
 import subprocess
@@ -366,18 +367,27 @@ def _integrated(path: Path) -> float:
     return float(values[-1])
 
 
-def finish(rendered: Path, target: Path, lufs: float, music: Path | None, music_db: float, duration: float) -> float:
-    """Mischt optional Musik dazu, normalisiert zweistufig und gibt die gemessene Lautheit zurück."""
+def finish(rendered: Path, target: Path, lufs: float, music: Path | None, music_db: float, duration: float,
+           outro: tuple[Path, float, float] | None = None) -> float:
+    """Mischt optional den Ton des Abspanns (Datei, Start, Lautstärke 0 bis 1) und Musik dazu, normalisiert zweistufig und gibt die gemessene Lautheit zurück."""
     inputs: list = ["-i", rendered]
     voice = "[0:a]aresample=48000"
+    if outro:  # richtet sich nach dem Clip, damit der Abspann nach leisen Clips nicht knallt
+        source, start, volume = outro
+        level = _loudness(["-t", start, "-i", rendered], "[0:a]", lufs)["input_i"]
+        tone = _loudness(["-i", source], "[0:a]", lufs)["input_i"]
+        shift = (float(level) - float(tone) if level != "-inf" else 0) + 20 * math.log10(max(volume, 0.001) / 0.8) - 1
+        inputs += ["-i", source]
+        voice = (f"[0:a]aresample=48000,aformat=channel_layouts=stereo[c];[1:a]aresample=48000,volume={shift:.2f}dB,"
+                 f"adelay={round(start * 1000)}:all=1[o];[c][o]amix=inputs=2:duration=first:normalize=0")
     if music:
         inputs += ["-stream_loop", -1, "-i", music]
-        first = _loudness(["-i", rendered], "[0:a]", lufs)
+        first = _loudness(inputs[:4 if outro else 2], f"{voice},", lufs)
         gain = lufs - float(first["input_i"]) if first["input_i"] != "-inf" else 0
         bed = _loudness(["-i", music], "[0:a]", music_db)
         bed_gain = music_db - float(bed["input_i"]) if bed["input_i"] != "-inf" else 0
         fade = max(0.0, duration - 1.5)
-        graph = (f"{voice},volume={gain:.2f}dB[v];[1:a]aresample=48000,volume={bed_gain:.2f}dB,"
+        graph = (f"{voice},volume={gain:.2f}dB[v];[{2 if outro else 1}:a]aresample=48000,volume={bed_gain:.2f}dB,"
                  f"atrim=0:{duration:.3f},afade=t=out:st={fade:.3f}:d=1.5[m];"
                  "[v][m]amix=inputs=2:duration=first:normalize=0,")
     else:

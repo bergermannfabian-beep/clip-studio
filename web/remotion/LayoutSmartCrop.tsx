@@ -15,8 +15,8 @@ export function cropCenter(track: Clip["cropTrack"], t: number): number {
   return a.x + ((b.x - a.x) * (t - a.t)) / (b.t - a.t);
 }
 
-export const LayoutSmartCrop: React.FC<{ clip: Clip; preset: Preset; src: string; timeline: Timeline }> = ({ clip, preset, src, timeline }) => {
+export const LayoutSmartCrop: React.FC<{ clip: Clip; preset: Preset; src: string; timeline: Timeline; muted?: boolean }> = ({ clip, preset, src, timeline, muted }) => {
   const w = Math.min(1, (9 / 16) / (clip.width / clip.height));
   const rectAt = (t: number): Rect => ({ x: cropCenter(clip.cropTrack, t) - w / 2, y: 0, w, h: 1 });
-  return <VideoRegion clip={clip} src={src} timeline={timeline} width={1080} height={1920} rectAt={rectAt} zoom={preset.pacing.zoomFactor} view={viewOf(clip, preset, "full")} />;
+  return <VideoRegion clip={clip} src={src} timeline={timeline} width={1080} height={1920} muted={muted} rectAt={rectAt} zoom={preset.pacing.zoomFactor} view={viewOf(clip, preset, "full")} />;
 };

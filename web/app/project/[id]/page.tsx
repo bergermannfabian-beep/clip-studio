@@ -13,7 +13,7 @@ import { TrimTimeline } from "../../../components/TrimTimeline";
 import { Bar, Button, CopyText, Field, Input, Notice, Select, Slider, Toggle } from "../../../components/ui";
 import { api, clock, message } from "../../../lib/api";
 import type { Channel, Clip, Part, Planner, Point, Preset, PresetBook, Project, View } from "../../../lib/types";
-import { activeLayout, buildTimeline, captionMode, captionPoint, cutsPauses } from "../../../remotion/timeline";
+import { activeLayout, captionMode, captionPoint, cutsPauses, hasOutro, totalFrames } from "../../../remotion/timeline";
 
 const Preview = dynamic(() => import("../../../components/Preview"), { ssr: false, loading: () => <div className="aspect-9/16 w-full rounded-xl bg-panel" /> });
 const TABS = ["Text", "Style", "Veröffentlichen"] as const;
@@ -277,6 +277,7 @@ export default function Studio() {
                         <Link href={`/style?preset=${preset.id}&clip=${clip.id}&project=${id}`} className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-semibold text-mute hover:text-text">Style bearbeiten</Link>
                       </div>
                       <Toggle label="Sprechpausen herausschneiden" checked={cutsPauses(clip, preset)} onChange={(cutPauses) => save(clip.id, { cutPauses })} />
+                      <Toggle label="Abspann mit Logo und Abo-Aufruf" checked={hasOutro(clip, preset)} onChange={(outro) => save(clip.id, { outro })} />
                       <Field label="Untertitel für diesen Clip" hint="„Aus“ passt, wenn der Streamer schon eigene Untertitel im Bild hat.">
                         <Select value={captions} onChange={(e) => save(clip.id, { captionMode: e.target.value as Clip["captionMode"], ...(e.target.value === "free" ? { captionPos: spot } : {}) })}>
                           <option value="bottom">Unten im Bild</option>{split ? <option value="seam">Zwischen Facecam und Gameplay</option> : null}<option value="free">Von Hand verschoben</option><option value="off">Aus</option>
@@ -298,7 +299,7 @@ export default function Studio() {
 
                   {tab === "Veröffentlichen" ? (
                     <>
-                      <Result clip={clip} seconds={buildTimeline(clip, preset, preset.export.fps).frames / preset.export.fps} onRender={() => render([clip.id])} />
+                      <Result clip={clip} seconds={totalFrames(clip, preset, preset.export.fps) / preset.export.fps} onRender={() => render([clip.id])} />
                       {project.options.mode === "clips" ? <a href={`/api/clips/${clip.id}/original`} download className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-mute hover:text-text"><Download size={16} /> Original im Querformat laden</a> : null}
                       <Block title="Titel"><>{clip.hookTitles.map((t) => <CopyText key={t} label="Titel" text={t} />)}</></Block>
                       <Block title="TikTok"><CopyText label="TikTok-Text" text={[clip.tiktokCaption, channel?.credit, clip.hashtags.join(" ")].filter(Boolean).join("\n")} /></Block>

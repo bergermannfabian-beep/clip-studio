@@ -420,7 +420,19 @@ def render_props(clip: dict) -> dict:
     project = db.get("projects", clip["projectId"]) or {}
     return {"clip": clip, "preset": preset(clip.get("presetId") or project.get("presetId")),
             "mediaBase": f"http://{HOST}:{PORT}/api/media/", "assetBase": f"http://{HOST}:{PORT}/api/assets/",
-            "safeZone": False}
+            "safeZone": False, "mixOutro": True}
+
+
+OUTRO_SECONDS = 3.4  # wie in web/remotion/timeline.ts
+
+
+def _outro(clip: dict, style: dict, seconds: float) -> tuple[Path, float, float] | None:
+    """Ton des Abspanns. Er kommt erst beim Mischen dazu, damit seine Lautstärke zum Clip passt."""
+    settings = {"enabled": True, "volume": 0.8, **(style.get("outro") or {})}
+    shown = settings["enabled"] if clip.get("outro") is None else clip["outro"]
+    if not shown or not settings["volume"]:
+        return None
+    return ROOT / "web" / "public" / "sfx" / "outro.wav", max(0.1, seconds - OUTRO_SECONDS), settings["volume"]
 
 
 def _render(cid: str) -> None:
@@ -460,7 +472,7 @@ def _render(cid: str) -> None:
     if music and not music.is_file():
         raise UserError("Die Musikdatei des Styles fehlt. Wähle sie im Style-Editor neu aus.")
     final = out / "clip.mp4"
-    lufs = media.finish(raw, final, style["audio"]["lufs"], music, style["audio"]["musicDb"], seconds)
+    lufs = media.finish(raw, final, style["audio"]["lufs"], music, style["audio"]["musicDb"], seconds, _outro(clip, style, seconds))
     raw.unlink()
     job.unlink()
     db.update("clips", cid, render={"status": "done", "progress": 1, "error": None, "lufs": round(lufs, 1),

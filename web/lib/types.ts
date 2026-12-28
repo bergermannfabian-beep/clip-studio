@@ -9,6 +9,9 @@ export type Views = Partial<Record<Part, View | null>>;
 export type CaptionMode = "bottom" | "seam" | "free" | "off";
 export type LayoutMode = "split" | "crop";
 
+/** Abspann mit Logo. Fehlt er in einem gespeicherten Style, gelten die Vorgaben aus timeline.ts. */
+export type Outro = { enabled: boolean; headline: string; button: string; done: string; volume: number };
+
 export type Preset = {
   id: string;
   name: string;
@@ -29,6 +32,7 @@ export type Preset = {
   hook: { enabled: boolean; seconds: number };
   audio: { lufs: number; musicFile: string; musicDb: number };
   export: { fps: 30 | 60 };
+  outro?: Partial<Outro>;
 };
 export type PresetBook = { defaultPresetId: string; presets: Preset[] };
 
@@ -39,7 +43,7 @@ export type RenderState = {
 
 export type Clip = {
   id: string; projectId: string; status: "preparing" | "ready" | "failed"; error: string | null;
-  presetId: string | null; layout: LayoutMode | null; twitchId?: string; cutPauses?: boolean | null; captionMode?: CaptionMode | null; captionPos?: Point | null; view?: Views | null; selected: boolean; render: RenderState | null;
+  presetId: string | null; layout: LayoutMode | null; twitchId?: string; cutPauses?: boolean | null; captionMode?: CaptionMode | null; captionPos?: Point | null; view?: Views | null; outro?: boolean | null; selected: boolean; render: RenderState | null;
   title: string; startSec: number; endSec: number; score: number; reason: string; suggestedHook: string;
   hookTitles: string[]; tiktokCaption: string; shortsTitle: string; shortsDescription: string; hashtags: string[];
   media?: string; poster?: string; mediaStart: number; mediaDuration: number; width: number; height: number;
@@ -100,4 +104,6 @@ export type Vod = { url: string; title: string; duration: number; date: number |
 
 export type StudioProps = {
   clip: Clip | null; preset: Preset; mediaBase: string; assetBase: string; safeZone: boolean;
+  /** Beim Rendern mischt der Worker den Ton des Abspanns selbst dazu. */
+  mixOutro?: boolean;
 };

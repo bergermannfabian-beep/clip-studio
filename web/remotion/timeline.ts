@@ -1,4 +1,4 @@
-import type { CaptionMode, Clip, Part, Point, Preset, Rect, View } from "../lib/types";
+import type { CaptionMode, Clip, Outro, Part, Point, Preset, Rect, View } from "../lib/types";
 
 /** Ein Stück Originalvideo auf der Ausgabe-Zeitachse. Alle Werte in Frames der Komposition. */
 export type Segment = { from: number; frames: number; source: number; removed: number };
@@ -9,6 +9,14 @@ export type Timeline = {
 };
 
 const PAD = 0.09;
+
+const OUTRO: Outro = { enabled: true, headline: "Keinen Clip verpassen", button: "Abonnieren", done: "Abonniert", volume: 0.8 };
+const OUTRO_SECONDS = 3.4;
+export const outroOf = (preset: Preset): Outro => ({ ...OUTRO, ...preset.outro });
+export const hasOutro = (clip: Clip | null, preset: Preset): boolean => clip?.outro ?? outroOf(preset).enabled;
+export const outroFrames = (clip: Clip | null, preset: Preset, fps: number): number => (hasOutro(clip, preset) ? Math.round(OUTRO_SECONDS * fps) : 0);
+/** Länge des fertigen Videos samt Abspann. Ohne Clip: sechs Sekunden Beispiel. */
+export const totalFrames = (clip: Clip | null, preset: Preset, fps: number): number => (clip ? buildTimeline(clip, preset, fps).frames : fps * 6) + outroFrames(clip, preset, fps);
 
 /** Pausen ohne Sprache, außer dort, wo es laut ist (Lachen, Schreien, Hype). */
 function pauses(clip: Clip, maxPause: number): [number, number][] {

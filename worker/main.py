@@ -511,6 +511,7 @@ class ClipPatch(BaseModel):
     captionMode: str | None = Field(None, pattern="^(bottom|seam|free|off)$")
     captionPos: Point | None = None
     view: Views | None = None
+    outro: bool | None = None
     faceRect: Rect | None = None
     gameRect: Rect | None = None
     selected: bool | None = None
